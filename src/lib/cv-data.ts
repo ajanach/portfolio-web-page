@@ -131,6 +131,12 @@ export const certifications = [
         link: "https://www.credly.com/badges/00733b40-0d36-48cc-94b0-363368f49a2d/public_url",
     },
     {
+        name: "Claude Certified Architect – Foundations (CCAR-F)",
+        issued: "November 2026",
+        expires: "November 2027",
+        link: "https://www.credly.com/badges/09d3dec2-d6f2-409b-a557-9ef3c8a47dde/public_url",
+    },
+    {
         name: "Kubernetes and Cloud Native Associate (KCNA)",
         issued: "July 2026",
         expires: "July 2028",

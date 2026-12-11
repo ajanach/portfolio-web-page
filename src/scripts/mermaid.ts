@@ -356,27 +356,34 @@ async function initializeMermaid() {
 }
 
 async function renderDiagrams() {
-  const blocks = document.querySelectorAll<HTMLElement>('pre[data-language="mermaid"]');
-  if (!blocks.length) return;
-  const mermaid = await initializeMermaid();
+  try {
+    const blocks = document.querySelectorAll<HTMLElement>('pre[data-language="mermaid"]');
+    if (!blocks.length) return;
+    const mermaid = await initializeMermaid();
 
-  for (const [index, block] of [...blocks].entries()) {
-    const source = block.textContent?.trim() ?? "";
-    try {
-      const result = await mermaid.render(`mermaid-${Date.now()}-${index}`, source);
-      const wrapper = document.createElement("div");
-      wrapper.className = "mermaid-wrapper";
-      wrapper.dataset.mermaidSource = source;
-      wrapper.innerHTML = `<div class="mermaid-stage">${result.svg}</div>`;
-      createChrome(wrapper);
-      const codeWrapper = block.parentElement?.classList.contains("code-block-wrapper")
-        ? block.parentElement
-        : null;
-      (codeWrapper ?? block).replaceWith(wrapper);
-      setupInteraction(wrapper);
-    } catch (error) {
-      console.error("Mermaid render error:", error);
+    for (const [index, block] of [...blocks].entries()) {
+      const source = block.textContent?.trim() ?? "";
+      try {
+        const result = await mermaid.render(`mermaid-${Date.now()}-${index}`, source);
+        const wrapper = document.createElement("div");
+        wrapper.className = "mermaid-wrapper";
+        wrapper.dataset.mermaidSource = source;
+        wrapper.innerHTML = `<div class="mermaid-stage">${result.svg}</div>`;
+        createChrome(wrapper);
+        const codeWrapper = block.parentElement?.classList.contains("code-block-wrapper")
+          ? block.parentElement
+          : null;
+        (codeWrapper ?? block).replaceWith(wrapper);
+        setupInteraction(wrapper);
+      } catch (error) {
+        console.error("Mermaid render error:", error);
+      }
     }
+  } catch (error) {
+    console.error("Mermaid failed to load:", error);
+  } finally {
+    // Any block that could not be rendered falls back to showing its source.
+    document.documentElement.classList.remove("mermaid-pending");
   }
 }
 

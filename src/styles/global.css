@@ -835,6 +835,36 @@ html:not(.dark) .mermaid-btn:focus-visible {
   }
 }
 
+/* While Mermaid loads, show each diagram's source block as an empty, diagram-sized
+   frame so raw code never flashes and the swap causes no layout shift. */
+html.mermaid-pending pre[data-language="mermaid"] {
+  height: clamp(22rem, 52vw, 38rem);
+  margin: 1.75rem 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.5rem;
+  background-color: #0d1117 !important;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 0.75px, transparent 0.75px);
+  background-size: 18px 18px;
+}
+
+html.mermaid-pending pre[data-language="mermaid"] > code {
+  visibility: hidden;
+}
+
+html.mermaid-pending:not(.dark) pre[data-language="mermaid"] {
+  border-color: rgba(0, 0, 0, 0.14);
+  background-color: #f7f7f9 !important;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 0.75px, transparent 0.75px);
+}
+
+@media (max-width: 480px) {
+  html.mermaid-pending pre[data-language="mermaid"] {
+    height: 21rem;
+  }
+}
+
 /* Mermaid interaction hint - fades out on interaction */
 .mermaid-wrapper + p > em:only-child {
   display: none;
