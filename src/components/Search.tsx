@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js"
+import { createMemo, createSignal } from "solid-js"
 import Fuse from "fuse.js"
 import ArrowCard from "@components/ArrowCard"
 import SearchBar from "@components/SearchBar"
@@ -8,24 +8,19 @@ type Props = {
   data: SearchEntry[]
 }
 
-export default function Search({ data }: Props) {
+export default function Search(props: Props) {
   const [query, setQuery] = createSignal("")
-  const [results, setResults] = createSignal<SearchEntry[]>([])
 
-  const fuse = new Fuse(data, {
+  const fuse = createMemo(() => new Fuse(props.data, {
     keys: ["id", "data.title", "data.summary", "data.tags"],
     includeMatches: true,
     minMatchCharLength: 2,
     threshold: 0.4,
-  })
+  }))
 
-  createEffect(() => {
-    if (query().length < 2) {
-      setResults([])
-    } else {
-      setResults(fuse.search(query()).map((result) => result.item))
-    }
-  })
+  const results = createMemo<SearchEntry[]>(() =>
+    query().length < 2 ? [] : fuse().search(query()).map((result) => result.item)
+  )
 
   const onSearchInput = (e: Event) => {
     const target = e.target as HTMLInputElement

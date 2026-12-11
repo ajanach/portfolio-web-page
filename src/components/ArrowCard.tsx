@@ -6,29 +6,29 @@ type Props = {
   pill?: boolean
 }
 
-export default function ArrowCard({ entry, pill }: Props) {
+export default function ArrowCard(props: Props) {
   return (
-    <a href={`/${entry.collection}/${entry.id}`} data-pressable="true" class="mac-surface group p-4 gap-3 flex items-center rounded-lg transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5">
+    <a href={`/${props.entry.collection}/${props.entry.id}`} data-pressable="true" class="mac-surface group p-4 gap-3 flex items-center rounded-lg transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5">
       <div class="w-full group-hover:text-black group-hover:dark:text-white blend">
         <div class="flex flex-wrap items-center gap-2">
-          {pill &&
+          {props.pill &&
             <div class="text-sm capitalize px-2 py-0.5 rounded-full border border-black/15 dark:border-white/25">
-              {entry.collection === "blog" ? "post" : "project"}
+              {props.entry.collection === "blog" ? "post" : "project"}
             </div>
           }
           <div class="text-sm uppercase">
-            {formatDate(entry.data.date)}
+            {formatDate(props.entry.data.date)}
           </div>
         </div>
         <div class="font-semibold mt-3 text-black dark:text-white line-clamp-2">
-          {entry.data.title}
+          {props.entry.data.title}
         </div>
 
         <div class="text-sm line-clamp-2">
-          {entry.data.summary}
+          {props.entry.data.summary}
         </div>
         <ul class="flex flex-wrap mt-2 gap-1">
-          {entry.data.tags.map((tag: string) => (
+          {props.entry.data.tags.map((tag: string) => (
             <li class="text-xs uppercase py-0.5 px-2 rounded-md bg-black/5 dark:bg-white/10 text-black/75 dark:text-white/75">
               {truncateText(tag, 20)}
             </li>

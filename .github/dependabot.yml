@@ -7,18 +7,16 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      # Solid packages and the Astro integration must be upgraded in lockstep
+      # (majors are coupled through peer dependencies), so they share one PR.
+      solid:
+        patterns: ["solid-js", "@solidjs/*", "@astrojs/solid-js"]
       # Minor/patch updates land as one PR; majors stay separate for review.
       npm-minor-patch:
         update-types: [minor, patch]
     ignore:
       # @astrojs/check only supports TypeScript ^5 || ^6.
       - dependency-name: typescript
-        update-types: [version-update:semver-major]
-      # Solid 2 changes the reactivity API and requires @astrojs/solid-js 8; both must
-      # be upgraded together with a migration of the Solid components.
-      - dependency-name: solid-js
-        update-types: [version-update:semver-major]
-      - dependency-name: "@astrojs/solid-js"
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions

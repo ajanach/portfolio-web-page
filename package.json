@@ -26,7 +26,8 @@
     "@astrojs/check": "^0.9.12",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.7",
-    "@astrojs/solid-js": "^7.1.6",
+    "@astrojs/solid-js": "^8.0.1",
+    "@solidjs/web": "^2.0.5",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@tsparticles/basic": "^4.6.0",
@@ -42,7 +43,7 @@
     "clsx": "^2.1.1",
     "fuse.js": "^7.5.0",
     "mermaid": "^12.4.1",
-    "solid-js": "^1.9.20",
+    "solid-js": "^2.0.5",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"
