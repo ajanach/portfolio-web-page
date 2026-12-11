@@ -26,28 +26,35 @@ The entire deployment workflow is automated using **GitHub Actions**, ensuring t
 ## Technical Architecture
 
 ### Frontend Stack
-- **Astro**: A next-generation web framework optimizing for speed by shipping zero JavaScript by default.
-- **TypeScript**: Ensuring type safety and code quality across components and logic.
-- **Tailwind CSS**: Utility-first CSS framework for rapid, responsive, and consistent styling.
-- **Astro Content Collections**: Type-safe content management for portfolio projects and blog posts.
-- **Responsive Design**: Mobile-first approach ensuring perfect rendering on all devices.
+- **Astro 7**: Static site generation with Island Architecture, shipping zero JavaScript by default and hydrating only interactive islands.
+- **SolidJS 2**: Powers reactive client-side search and tag filtering on `/work`, `/blog`, and `/search` with Fuse.js.
+- **Tailwind CSS 4**: CSS-first configuration (`@theme`, `@plugin`, `@custom-variant`) with `@tailwindcss/typography` for article prose.
+- **TypeScript**: Strict type checking (`astro check`) across components, content schemas, and scripts.
+- **Astro Content Layer**: Type-safe Markdown collections (`work`, `blog`, `legal`) with Zod schema validation.
+- **Interactive Visuals**: Self-hosted **tsParticles 4** background bundled into a single chunk and **Mermaid 12** architecture diagrams with pan, zoom, and fullscreen controls.
+
+### Build-Time Automation & Security
+- **Build-Time CV PDF**: Generated automatically during `npm run build` from `src/lib/cv-data.ts` using `@react-pdf/renderer` and `sharp` (single source of truth shared with the About page and Terminal).
+- **Strict Content Security Policy (CSP)**: Built with Astro's `security.csp` and a custom post-build integration (`integrations/inline-script-csp-hashes.mjs`) that hashes every inline script with SHA-256, eliminating `'unsafe-inline'` from `script-src`.
+- **Web Performance**: WOFF2 self-hosted fonts, deferred module scripts, and zero-CLS diagram placeholders.
 
 ### Deployment Pipeline
 - **Hosting**: GitHub Pages (Static Hosting)
-- **CI/CD**: GitHub Actions
-- **Custom Domain**: Configured via GitHub Pages settings with CNAME record.
-- **Automation**: Automated dependency installation, build generation, and artifact upload.
+- **CI/CD**: GitHub Actions with pinned **Node.js 24** (`.nvmrc`) and **Dependabot** for weekly npm and GitHub Actions updates
+- **Custom Domain**: Configured via GitHub Pages with custom domain (`janach.cloud`)
+- **Automation**: PR build checks (without deploying), push-to-`main` deploys, and a daily scheduled rebuild to keep the build-time UptimeRobot status in the footer current.
 
 ## GitHub Actions CI/CD Pipeline
 
-The Continuous Deployment pipeline is defined in `.github/workflows/deploy.yml`. It is triggered on every push to the `main` branch or manually via workflow dispatch.
+The workflow in `.github/workflows/deploy.yml` validates pull requests against `main` and deploys on pushes to `main`, manual dispatch, and a daily schedule.
 
 **Key Steps:**
-1. **Checkout**: Pulls the latest code from the repository.
-2. **Setup Node**: Configures Node.js v20 environment.
-3. **Install**: Runs `npm ci` for a clean install of dependencies.
-4. **Build**: Executes `npm run build` to generate the static site in the `./dist` folder.
-5. **Deploy**: Uploads the `./dist` artifact and deploys it to GitHub Pages.
+1. **Checkout**: Pulls the latest code using `actions/checkout@v7`.
+2. **Setup Node**: Configures Node.js from `.nvmrc` (Node 24) with npm caching via `actions/setup-node@v7`.
+3. **Install**: Runs `npm ci` for a clean, reproducible install from `package-lock.json`.
+4. **Build**: Runs `npm run build` (CV PDF generation → `astro check` → `astro build` → CSP inline-script hashing).
+5. **Verify CV PDF**: Asserts `./dist/Antonio_Janach_CV.pdf` exists and stays under the 500 KB limit.
+6. **Deploy**: Uploads `./dist` and deploys to GitHub Pages (skipped on pull requests), with write permissions scoped strictly to the `deploy` job.
 
 ```yaml
 name: Deploy to GitHub Pages
@@ -55,28 +62,34 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    # Daily rebuild keeps the build-time UptimeRobot status in the footer current.
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: true
+  # PR builds get their own group and are superseded by newer commits; Pages
+  # deployments queue instead of being cancelled mid-flight.
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version-file: ".nvmrc"
           cache: 'npm'
 
       - name: Install dependencies
@@ -86,61 +99,79 @@ jobs:
         run: |
            npm run build
 
+      - name: Verify CV PDF
+        run: |
+          test -f ./dist/Antonio_Janach_CV.pdf
+          SIZE=$(stat -c%s ./dist/Antonio_Janach_CV.pdf)
+          echo "PDF size: ${SIZE} bytes"
+          if [ "$SIZE" -gt 524288 ]; then
+            echo "ERROR: PDF exceeds 500KB limit (${SIZE} bytes)"
+            exit 1
+          fi
+          echo "PDF size OK: ${SIZE} bytes"
+
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 ```
 
 ## Customizations & Features
 
 **Template Modifications**:
-- Dark mode aesthetic with custom color scheme and professional branding
-- Custom terminal emulator component for interactive experience
-- Restructured project showcase layout with enhanced navigation
-- Optimized mobile responsiveness for all device sizes
+- Dark mode glassmorphism aesthetic with custom color scheme and professional branding
+- Custom Zsh-like interactive terminal emulator (`Cmd+K`) with commands (`help`, `neofetch`, `status`, navigation)
+- Interactive Mermaid diagram viewer with pan, zoom, fullscreen (including iOS fallback), and source copy
+- Contact form with Formspree delivery and Cloudflare Turnstile protection
+- Build-time UptimeRobot status integration in the footer and terminal
 
-**Performance Optimizations**:
-- Zero JavaScript by default leveraging Astro Islands architecture
-- Optimized image loading with lazy loading strategy
-- Minimal CSS bundle via Tailwind CSS purging
-- Fast build times with incremental builds
+**Performance & Security Optimizations**:
+- Zero JavaScript by default via Astro Islands, with SSR-rendered search/project lists in SolidJS 2
+- Strict hash-based CSP (`script-src` without `'unsafe-inline'`) generated automatically at build time
+- Self-hosted WOFF2 fonts and single-chunk bundled tsParticles background
+- Automated weekly dependency updates via Dependabot with grouped PRs and CI build validation
 
 **Content Management**:
-- Type-safe Astro Content Collections for projects and posts
-- Markdown-based content with frontmatter metadata
-- Dynamic project filtering by tags
-- Automated sitemap generation
+- Type-safe Astro Content Layer for `work`, `blog`, and `legal` collections
+- Single source of truth (`src/lib/cv-data.ts`) driving the About page, Terminal, and generated CV PDF
+- Client-side fuzzy search (Fuse.js) and dynamic tag filtering
+- Automated sitemap and RSS feed generation
 
 ## Tech Stack
 
-**Frontend**: Astro, TypeScript, Tailwind CSS  
-**Content**: Markdown, Astro Content Collections  
-**Deployment**: GitHub Actions, GitHub Pages  
-**Tooling**: Node.js 20, npm, Git
+**Frontend**: Astro 7, SolidJS 2, TypeScript, Tailwind CSS 4  
+**Visuals & PDF**: Mermaid 12, tsParticles 4, `@react-pdf/renderer`, Sharp  
+**Content**: Markdown, Astro Content Layer, Fuse.js  
+**Deployment & Automation**: GitHub Actions, GitHub Pages, Dependabot  
+**Tooling**: Node.js 24 (`.nvmrc`), npm, Git
 
 ## Skills Demonstrated
 
-Astro framework, static site generation, TypeScript, Tailwind CSS, component-based architecture, CI/CD pipeline design, GitHub Actions, automated deployment, responsive web design, performance optimization, template customization, Git workflow, dark mode implementation, content management systems
+Astro framework, static site generation, SolidJS, TypeScript, Tailwind CSS, Content Security Policy (CSP), CI/CD pipeline design, GitHub Actions, Dependabot automation, build-time PDF generation, responsive web design, performance optimization, Git workflow, content management systems
 
 ## Key Features
 
-- Lightning-fast performance with Astro Island Architecture
-- Fully customized dark mode design with professional branding
-- Automated CI/CD deployment pipeline via GitHub Actions
-- Mobile-first responsive design for all devices
-- Type-safe content management with Astro Content Collections
-- Custom terminal emulator component for interactive UX
-- Zero-config GitHub Pages hosting with custom domain support
-- Minimal JavaScript bundle for optimal performance
+- High performance with Astro 7 Island Architecture and SSR SolidJS 2 islands
+- Fully customized dark mode design with glassmorphism UI
+- Automated CI/CD pipeline with PR verification, daily rebuilds, and CV PDF size checks
+- Strict build-time SHA-256 Content Security Policy
+- Interactive terminal emulator (`Cmd+K`) and pan/zoom Mermaid diagram viewer
+- Single-source-of-truth CV data shared between the web UI and build-time PDF
+- Zero-config GitHub Pages hosting with custom domain (`janach.cloud`), sitemap, and RSS feed
