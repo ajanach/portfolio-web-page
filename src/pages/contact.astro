@@ -6,9 +6,10 @@ import { CONTACT } from "@consts";
 ---
 
 <PageLayout title={CONTACT.TITLE} description={CONTACT.DESCRIPTION}>
-    <!-- tsParticles Background (self-hosted to avoid tracking prevention warnings) -->
-    <script is:inline src="/js/tsparticles.bundle.min.js"></script>
-    <script is:inline src="/js/bg.js"></script>
+    <!-- tsParticles Background (bundled from npm, self-hosted) -->
+    <script>
+      import "../scripts/particles";
+    </script>
     <div
         id="tsparticles"
         class="fixed inset-0 z-0 bg-[#050505] pointer-events-none"

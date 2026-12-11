@@ -9,7 +9,7 @@ const legacyId = ({ entry }: { entry: string }) =>
   entry.replace(/\.[^/.]+$/, "")
 
 const blog = defineCollection({
-  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/blog", generateId: legacyId }),
+  loader: glob({ pattern: "**/*.md", base: "./src/content/blog", generateId: legacyId }),
   schema: z.object({
     title: z.string(),
     summary: z.string(),
@@ -20,7 +20,7 @@ const blog = defineCollection({
 })
 
 const work = defineCollection({
-  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/work", generateId: legacyId }),
+  loader: glob({ pattern: "**/*.md", base: "./src/content/work", generateId: legacyId }),
   schema: z.object({
     title: z.string(),
     summary: z.string(),
@@ -39,7 +39,7 @@ const work = defineCollection({
 })
 
 const legal = defineCollection({
-  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/legal", generateId: legacyId }),
+  loader: glob({ pattern: "**/*.md", base: "./src/content/legal", generateId: legacyId }),
   schema: z.object({
     title: z.string(),
     date: z.coerce.date(),

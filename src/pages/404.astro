@@ -7,8 +7,9 @@ import PageLayout from "@layouts/PageLayout.astro";
     description="The page you are looking for does not exist."
 >
     <!-- tsParticles Background -->
-    <script is:inline src="/js/tsparticles.bundle.min.js"></script>
-    <script is:inline src="/js/bg.js"></script>
+    <script>
+      import "../scripts/particles";
+    </script>
     <div
         id="tsparticles"
         class="fixed inset-0 z-0 bg-[#050505] pointer-events-none"

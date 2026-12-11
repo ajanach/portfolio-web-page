@@ -13,7 +13,7 @@
     action="https://formspree.io/f/xeeolnqp"
     method="POST"
     id="contact-form"
-    class="mac-panel space-y-6 max-w-xl mx-auto p-5 sm:p-7 rounded-lg"
+    class="mac-panel contact-form-enter space-y-6 max-w-xl mx-auto p-5 sm:p-7 rounded-lg"
 >
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Name -->
@@ -140,8 +140,8 @@
         autocomplete="off"
     />
 
-    <!-- Cloudflare Turnstile Widget -->
-    <div class="flex justify-center">
+    <!-- Cloudflare Turnstile Widget (min-height reserves the 65px widget to avoid layout shift) -->
+    <div class="flex justify-center min-h-[65px]">
         <div
             class="cf-turnstile"
             data-sitekey="0x4AAAAAACLzV1lbTaMYVkVf"

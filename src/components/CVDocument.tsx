@@ -7,7 +7,7 @@ import path from 'path';
 
 void React;
 
-const fontsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/fonts');
+const fontsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/fonts');
 
 // Register Inter — premium, modern engineering font
 Font.register({

@@ -1,8 +1,8 @@
 # Janach Cloud Portfolio
 
 ![License](https://img.shields.io/github/license/ajanach/portfolio-web-page?color=yellow)
-![Astro](https://img.shields.io/badge/Astro-v7.1.3-orange.svg)
-![Tailwind](https://img.shields.io/badge/Tailwind-v4.3.3-38bdf8.svg)
+![Astro](https://img.shields.io/badge/Astro-v7.5.0-orange.svg)
+![Tailwind](https://img.shields.io/badge/Tailwind-v4.3.5-38bdf8.svg)
 
 A professional DevOps & Cloud Engineer portfolio built with **Astro 7** and **Tailwind CSS**. Features a unique interactive terminal interface, content collections for work and blog posts, and a high-performance minimalist design.
 
@@ -18,7 +18,7 @@ A professional DevOps & Cloud Engineer portfolio built with **Astro 7** and **Ta
 
 - **Framework**: [Astro 7](https://astro.build/)
 - **Styling**: [Tailwind CSS 4.3](https://tailwindcss.com/)
-- **Integrations**: MDX, Sitemap, SolidJS
+- **Integrations**: Sitemap, SolidJS
 - **Deployment**: GitHub Actions -> GitHub Pages
 
 ## Local Development
@@ -29,8 +29,9 @@ A professional DevOps & Cloud Engineer portfolio built with **Astro 7** and **Ta
    cd portfolio-web-page
    ```
 
-2. **Install dependencies**:
+2. **Install dependencies** (Node version is pinned in `.nvmrc`):
    ```bash
+   nvm use
    npm install
    ```
 
@@ -67,15 +68,27 @@ Edit `src/lib/cv-data.ts` — next build auto-regenerates the PDF.
 **CI verification:**
 GitHub Actions asserts the PDF exists in `dist/` and is under 500KB (safety margin well below the 2MB ATS ceiling).
 
+### Content Security Policy
+The CSP is generated at build time and emitted as a `<meta>` tag (GitHub Pages cannot send headers):
+- `security.csp` in `astro.config.mjs` defines the allowed origins and hashes Astro's bundled scripts.
+- `integrations/inline-script-csp-hashes.mjs` adds SHA-256 hashes for the remaining inline scripts (`is:inline`, `define:vars`) and moves the meta tag to the top of `<head>`, so `script-src` needs no `'unsafe-inline'`.
+- `style-src` keeps `'unsafe-inline'` because Shiki code blocks, Mermaid and tsParticles use inline styles.
+
+When adding a third-party script, allow its origin in `security.csp`; inline scripts are hashed automatically. CSP is not applied in `npm run dev` — test with `npm run build && npm run preview`.
+
 ### Manual Build (Windows Note)
 If building locally on Windows, you may encounter file locking issues with Rollup. It is recommended to rely on the CI/CD pipeline or build in a Linux environment (WSL).
 
 ### CI/CD Pipeline
 The workflow in `.github/workflows/deploy.yml` will automatically:
 1. Checkout code
-2. Install dependencies
+2. Install dependencies (Node version from `.nvmrc`)
 3. Build the static site (`npm run build`)
 4. Deploy the `dist/` folder to GitHub Pages
+
+It deploys on every push to `main`, on manual dispatch, and once a day so the build-time uptime status in the footer stays current. Pull requests targeting `main` run the build and checks only, without deploying.
+
+Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm packages (minor/patch grouped) and GitHub Actions.
 
 ## License
 

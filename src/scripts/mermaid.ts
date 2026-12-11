@@ -100,6 +100,7 @@ function expandDiagram(wrapper: HTMLElement) {
   wrapper.classList.add("mermaid-expanded");
   document.documentElement.classList.add("mermaid-overlay-open");
   setFullscreenState(wrapper, true);
+  wrapper.dispatchEvent(new Event("mermaid:expanded"));
 }
 
 function collapseDiagram(wrapper: HTMLElement) {
@@ -151,7 +152,12 @@ async function toggleFullscreen(wrapper: HTMLElement) {
 }
 
 async function copySource(wrapper: HTMLElement, button: HTMLButtonElement) {
-  await navigator.clipboard.writeText(wrapper.dataset.mermaidSource ?? "");
+  try {
+    await navigator.clipboard.writeText(wrapper.dataset.mermaidSource ?? "");
+  } catch (error) {
+    console.warn("Failed to copy Mermaid source:", error);
+    return;
+  }
   button.classList.add("mermaid-copy-success");
   button.ariaLabel = "Mermaid source copied";
   button.title = "Mermaid source copied";
@@ -173,122 +179,120 @@ function setupInteraction(wrapper: HTMLElement) {
   if (!stage || !svg) return;
   const diagramStage = stage;
   const diagramSvg = svg;
-
-  const bounds = diagramSvg.getBBox();
-  const naturalWidth = bounds.width + bounds.x * 2 || diagramSvg.viewBox.baseVal.width || diagramSvg.clientWidth;
-  const naturalHeight = bounds.height + bounds.y * 2 || diagramSvg.viewBox.baseVal.height || diagramSvg.clientHeight;
-  const viewBox: ViewBox = { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
-  const home = { ...viewBox };
   const scaleOutput = wrapper.querySelector<HTMLOutputElement>(".mermaid-scale");
 
+  const content = readContentBox(diagramSvg);
+  let zoom = 1;
+  let centerX = content.x + content.width / 2;
+  let centerY = content.y + content.height / 2;
+
+  // Mermaid caps the SVG with an inline max-width, which leaves it narrower than
+  // the stage in fullscreen and breaks the screen-to-diagram coordinate mapping.
   diagramSvg.removeAttribute("width");
   diagramSvg.removeAttribute("height");
+  diagramSvg.style.maxWidth = "none";
   diagramSvg.style.display = "block";
 
-  function applyViewBox() {
-    diagramSvg.setAttribute("viewBox", `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`);
-    if (scaleOutput) scaleOutput.value = `${Math.round((naturalWidth / viewBox.width) * 100)}%`;
+  // The viewBox always matches the stage aspect ratio, so one diagram unit maps to
+  // the same number of screen pixels on both axes and panning tracks the pointer.
+  function pixelsPerUnit(rect: DOMRect) {
+    return Math.min(rect.width / content.width, rect.height / content.height) * zoom;
+  }
+
+  function applyView() {
+    const rect = diagramStage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const scale = pixelsPerUnit(rect);
+    const width = rect.width / scale;
+    const height = rect.height / scale;
+    diagramSvg.setAttribute("viewBox", `${centerX - width / 2} ${centerY - height / 2} ${width} ${height}`);
+    if (scaleOutput) scaleOutput.value = `${Math.round(zoom * 100)}%`;
   }
 
   function resetView() {
-    viewBox.x = home.x;
-    viewBox.y = home.y;
-    viewBox.width = home.width;
-    viewBox.height = home.height;
-    applyViewBox();
+    zoom = 1;
+    centerX = content.x + content.width / 2;
+    centerY = content.y + content.height / 2;
+    applyView();
   }
 
-  function zoomAt(clientX: number, clientY: number, factor: number) {
+  // Keeps the diagram point under `from` pinned beneath `to` while zooming by `factor`.
+  function zoomAround(fromX: number, fromY: number, toX: number, toY: number, factor: number) {
     const rect = diagramStage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const pointX = viewBox.x + ((clientX - rect.left) / rect.width) * viewBox.width;
-    const pointY = viewBox.y + ((clientY - rect.top) / rect.height) * viewBox.height;
-    const width = Math.max(naturalWidth / MAX_SCALE, Math.min(naturalWidth / MIN_SCALE, viewBox.width * factor));
-    const height = Math.max(naturalHeight / MAX_SCALE, Math.min(naturalHeight / MIN_SCALE, viewBox.height * factor));
-    viewBox.x = pointX - (pointX - viewBox.x) * (width / viewBox.width);
-    viewBox.y = pointY - (pointY - viewBox.y) * (height / viewBox.height);
-    viewBox.width = width;
-    viewBox.height = height;
-    applyViewBox();
+    const before = pixelsPerUnit(rect);
+    const pointX = centerX + (fromX - rect.left - rect.width / 2) / before;
+    const pointY = centerY + (fromY - rect.top - rect.height / 2) / before;
+    zoom = Math.max(MIN_SCALE, Math.min(MAX_SCALE, zoom * factor));
+    const after = pixelsPerUnit(rect);
+    centerX = pointX - (toX - rect.left - rect.width / 2) / after;
+    centerY = pointY - (toY - rect.top - rect.height / 2) / after;
+    applyView();
   }
 
   function zoomCenter(factor: number) {
     const rect = diagramStage.getBoundingClientRect();
-    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    zoomAround(x, y, x, y, factor);
   }
 
-  const drag = { active: false, x: 0, y: 0, viewX: 0, viewY: 0 };
-  diagramStage.addEventListener("mousedown", (event) => {
-    if (event.button !== 0) return;
-    drag.active = true;
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-    drag.viewX = viewBox.x;
-    drag.viewY = viewBox.y;
+  const pointers = new Map<number, { x: number; y: number }>();
+  let gesture = { x: 0, y: 0, distance: 0 };
+
+  function gestureSnapshot() {
+    const points = [...pointers.values()];
+    if (!points.length) return { x: 0, y: 0, distance: 0 };
+    if (points.length === 1) return { x: points[0].x, y: points[0].y, distance: 0 };
+    const [a, b] = points;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  function releasePointer(event: PointerEvent) {
+    if (!pointers.delete(event.pointerId)) return;
+    gesture = gestureSnapshot();
+    if (!pointers.size) wrapper.classList.remove("mermaid-grabbing");
+  }
+
+  diagramStage.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    diagramStage.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    gesture = gestureSnapshot();
     wrapper.classList.add("mermaid-grabbing");
     event.preventDefault();
   }, options);
-  window.addEventListener("mousemove", (event) => {
-    if (!drag.active) return;
-    const rect = diagramStage.getBoundingClientRect();
-    viewBox.x = drag.viewX - ((event.clientX - drag.x) / rect.width) * viewBox.width;
-    viewBox.y = drag.viewY - ((event.clientY - drag.y) / rect.height) * viewBox.height;
-    applyViewBox();
+  diagramStage.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const next = gestureSnapshot();
+    const factor = gesture.distance && next.distance ? next.distance / gesture.distance : 1;
+    zoomAround(gesture.x, gesture.y, next.x, next.y, factor);
+    gesture = next;
   }, options);
-  window.addEventListener("mouseup", () => {
-    drag.active = false;
-    wrapper.classList.remove("mermaid-grabbing");
-  }, options);
+  diagramStage.addEventListener("pointerup", releasePointer, options);
+  diagramStage.addEventListener("pointercancel", releasePointer, options);
+  diagramStage.addEventListener("lostpointercapture", releasePointer, options);
+
   diagramStage.addEventListener("wheel", (event) => {
     event.preventDefault();
-    zoomAt(event.clientX, event.clientY, event.deltaY > 0 ? 1 + ZOOM_FACTOR : 1 - ZOOM_FACTOR);
+    // One mouse-wheel notch zooms one step; smaller trackpad deltas zoom proportionally.
+    const steps = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
+      ? Math.max(-1, Math.min(1, event.deltaY / 100))
+      : Math.sign(event.deltaY);
+    zoomAround(event.clientX, event.clientY, event.clientX, event.clientY, (1 + ZOOM_FACTOR) ** -steps);
   }, { ...options, passive: false });
   diagramStage.addEventListener("dblclick", resetView, options);
 
-  let lastTouchDistance = 0;
-  diagramStage.addEventListener("touchstart", (event) => {
-    if (event.touches.length === 1) {
-      drag.active = true;
-      drag.x = event.touches[0].clientX;
-      drag.y = event.touches[0].clientY;
-      drag.viewX = viewBox.x;
-      drag.viewY = viewBox.y;
-    } else if (event.touches.length === 2) {
-      drag.active = false;
-      lastTouchDistance = Math.hypot(
-        event.touches[0].clientX - event.touches[1].clientX,
-        event.touches[0].clientY - event.touches[1].clientY,
-      );
-    }
-  }, { ...options, passive: true });
-  diagramStage.addEventListener("touchmove", (event) => {
-    if (event.touches.length === 1 && drag.active) {
-      event.preventDefault();
-      const rect = diagramStage.getBoundingClientRect();
-      viewBox.x = drag.viewX - ((event.touches[0].clientX - drag.x) / rect.width) * viewBox.width;
-      viewBox.y = drag.viewY - ((event.touches[0].clientY - drag.y) / rect.height) * viewBox.height;
-      applyViewBox();
-    } else if (event.touches.length === 2) {
-      event.preventDefault();
-      const distance = Math.hypot(
-        event.touches[0].clientX - event.touches[1].clientX,
-        event.touches[0].clientY - event.touches[1].clientY,
-      );
-      zoomAt(
-        (event.touches[0].clientX + event.touches[1].clientX) / 2,
-        (event.touches[0].clientY + event.touches[1].clientY) / 2,
-        lastTouchDistance / distance,
-      );
-      lastTouchDistance = distance;
-    }
-  }, { ...options, passive: false });
-  diagramStage.addEventListener("touchend", () => { drag.active = false; }, options);
+  const resizeObserver = new ResizeObserver(applyView);
+  resizeObserver.observe(diagramStage);
+  controller.signal.addEventListener("abort", () => resizeObserver.disconnect());
 
   wrapper.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((button) => {
     button.onclick = () => {
       const action = button.dataset.action;
-      if (action === "zoom-in") zoomCenter(1 - ZOOM_FACTOR * 3);
-      if (action === "zoom-out") zoomCenter(1 + ZOOM_FACTOR * 3);
+      if (action === "zoom-in") zoomCenter(1 / (1 - ZOOM_FACTOR * 3));
+      if (action === "zoom-out") zoomCenter(1 / (1 + ZOOM_FACTOR * 3));
       if (action === "reset") resetView();
       if (action === "copy") void copySource(wrapper, button);
       if (action === "fullscreen") void toggleFullscreen(wrapper);
@@ -307,13 +311,28 @@ function setupInteraction(wrapper: HTMLElement) {
     setFullscreenState(wrapper, document.fullscreenElement === wrapper);
     if (document.fullscreenElement === wrapper) resetView();
   }, options);
+  wrapper.addEventListener("mermaid:expanded", resetView, options);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && isExpanded(wrapper)) {
       void restoreDiagram(wrapper);
     }
   }, options);
 
-  applyViewBox();
+  applyView();
+}
+
+function readContentBox(svg: SVGSVGElement): ViewBox {
+  const viewBox = svg.viewBox.baseVal;
+  if (viewBox?.width && viewBox.height) {
+    return { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height };
+  }
+  const bounds = svg.getBBox();
+  return {
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width || svg.clientWidth || 1,
+    height: bounds.height || svg.clientHeight || 1,
+  };
 }
 
 async function initializeMermaid() {
@@ -321,6 +340,15 @@ async function initializeMermaid() {
   mermaid.initialize({
     startOnLoad: false,
     theme: document.documentElement.classList.contains("dark") ? "dark" : "default",
+    // Mermaid 12 defaults to the ELK layout, the "neo" look and narrower flowchart
+    // labels; pin the v11 appearance.
+    layout: "dagre",
+    look: "classic",
+    flowchart: {
+      look: "classic",
+      wrappingWidth: 200,
+      minNodeWidth: 0,
+    },
     securityLevel: "strict",
     fontFamily: "trebuchet ms, sans-serif",
   });
