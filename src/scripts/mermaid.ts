@@ -1,6 +1,10 @@
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 8;
 const ZOOM_FACTOR = 0.08;
+const DIAGRAM_PADDING = 12;
+// Keeps small diagrams from being blown up far past a comfortable text size.
+const MAX_FIT_SCALE = 0.9;
+const MAX_FIT_SCALE_EXPANDED = 2;
 const interactionControllers = new WeakMap<HTMLElement, AbortController>();
 const fullscreenPlaceholders = new WeakMap<HTMLElement, Comment>();
 const fallbackScrollStates = new WeakMap<HTMLElement, {
@@ -11,6 +15,43 @@ const fallbackScrollStates = new WeakMap<HTMLElement, {
   bodyWidth: string;
 }>();
 let mermaidPromise: Promise<(typeof import("mermaid"))["default"]> | undefined;
+
+// One palette per site theme, so diagram sources stay free of theme colors. Accent
+// classes in the Markdown only set a stroke that is legible on both.
+const LIGHT_THEME = {
+  darkMode: false,
+  fontSize: "20px",
+  background: "#f7f7f9",
+  textColor: "#0f172a",
+  titleColor: "#334155",
+  mainBkg: "#ffffff",
+  primaryColor: "#ffffff",
+  primaryTextColor: "#0f172a",
+  primaryBorderColor: "#64748b",
+  nodeBorder: "#64748b",
+  nodeTextColor: "#0f172a",
+  lineColor: "#475569",
+  clusterBkg: "#e9eef5",
+  clusterBorder: "#94a3b8",
+  edgeLabelBackground: "#f7f7f9",
+};
+const DARK_THEME = {
+  darkMode: true,
+  fontSize: "20px",
+  background: "#0d1117",
+  textColor: "#f1f5f9",
+  titleColor: "#cbd5e1",
+  mainBkg: "#1e293b",
+  primaryColor: "#1e293b",
+  primaryTextColor: "#f1f5f9",
+  primaryBorderColor: "#64748b",
+  nodeBorder: "#64748b",
+  nodeTextColor: "#f1f5f9",
+  lineColor: "#94a3b8",
+  clusterBkg: "#131b2a",
+  clusterBorder: "#475569",
+  edgeLabelBackground: "#0d1117",
+};
 
 type ViewBox = { x: number; y: number; width: number; height: number };
 
@@ -196,7 +237,8 @@ function setupInteraction(wrapper: HTMLElement) {
   // The viewBox always matches the stage aspect ratio, so one diagram unit maps to
   // the same number of screen pixels on both axes and panning tracks the pointer.
   function pixelsPerUnit(rect: DOMRect) {
-    return Math.min(rect.width / content.width, rect.height / content.height) * zoom;
+    const maxFit = isExpanded(wrapper) ? MAX_FIT_SCALE_EXPANDED : MAX_FIT_SCALE;
+    return Math.min(rect.width / content.width, rect.height / content.height, maxFit) * zoom;
   }
 
   function applyView() {
@@ -324,7 +366,12 @@ function setupInteraction(wrapper: HTMLElement) {
 function readContentBox(svg: SVGSVGElement): ViewBox {
   const viewBox = svg.viewBox.baseVal;
   if (viewBox?.width && viewBox.height) {
-    return { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height };
+    return {
+      x: viewBox.x - DIAGRAM_PADDING,
+      y: viewBox.y - DIAGRAM_PADDING,
+      width: viewBox.width + 2 * DIAGRAM_PADDING,
+      height: viewBox.height + 2 * DIAGRAM_PADDING,
+    };
   }
   const bounds = svg.getBBox();
   return {
@@ -339,15 +386,19 @@ async function initializeMermaid() {
   const mermaid = await loadMermaid();
   mermaid.initialize({
     startOnLoad: false,
-    theme: document.documentElement.classList.contains("dark") ? "dark" : "default",
+    theme: "base",
+    themeVariables: document.documentElement.classList.contains("dark") ? DARK_THEME : LIGHT_THEME,
     // Mermaid 12 defaults to the ELK layout, the "neo" look and narrower flowchart
     // labels; pin the v11 appearance.
     layout: "dagre",
     look: "classic",
     flowchart: {
       look: "classic",
-      wrappingWidth: 200,
+      wrappingWidth: 400,
       minNodeWidth: 0,
+      nodeSpacing: 22,
+      rankSpacing: 32,
+      groupTitlePosition: "top-left",
     },
     securityLevel: "strict",
     fontFamily: "trebuchet ms, sans-serif",

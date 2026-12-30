@@ -51,127 +51,144 @@ The platform is organized across two provisioning domains and a management layer
 
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '14px', 'fontFamily': 'arial', 'primaryColor': '#1e293b', 'primaryTextColor': '#ffffff', 'primaryBorderColor': '#475569', 'lineColor': '#94a3b8', 'secondaryColor': '#1e3a5f', 'secondaryTextColor': '#ffffff', 'secondaryBorderColor': '#475569', 'tertiaryColor': '#16213e', 'tertiaryTextColor': '#ffffff', 'tertiaryBorderColor': '#475569', 'nodeBorder': '#475569', 'nodeTextColor': '#ffffff', 'mainBkg': '#1e293b', 'clusterBkg': '#0f172a', 'clusterBorder': '#475569', 'titleColor': '#ffffff', 'edgeLabelBackground': '#1e293b', 'textColor': '#ffffff', 'background': '#0f172a'}}}%%
-graph LR
-    subgraph ENTRY["EXTERNAL TRAFFIC"]
-        direction TB
-        USER["Users<br/>HTTPS :443"]
-        IOT["IoT Devices<br/>MQTTS :8883"]
-        ADMIN["Platform Admins"]
+%%{init: {"flowchart": {"minNodeWidth": 120, "nodeSpacing": 24, "rankSpacing": 26, "padding": 10}}}%%
+flowchart LR
+    USER["<b>User</b><br/>HTTPS :443"]
+    IOT["<b>IoT device</b><br/>MQTTS :8883"]
+    ADMIN["<b>Platform admin</b>"]
+    KC["<b>Keycloak / Entra ID</b><br/>External SSO<br/>OIDC, SAML"]
+    GIT["<b>Git repository</b><br/>infrastructure/<br/>hub-infrastructure/<br/>system/<br/>application/"]
+
+    subgraph INGRESS["Azure ingress"]
+        AGW["<b>Application Gateway</b><br/>Own subnet, public IP<br/>WAF v2, OWASP 3.2"]
+        FW["<b>Azure Firewall</b><br/>Optional hub VNet, peered<br/>Public IP, DNAT<br/>Egress FQDN filter"]
     end
 
-    subgraph AZURE["AZURE CLOUD"]
-        direction TB
+    RANCHER["<b>Rancher</b><br/>Management cluster<br/>Multi-cluster RBAC"]
+    RUNNERS["<b>GitLab Runners</b><br/>Management cluster<br/>Gitleaks, Terraform"]
 
-        subgraph INGRESS["INGRESS LAYER"]
-            direction TB
-            subgraph AGWSN["Application Gateway Subnet"]
-                PIP["AGW Public IP"]
-                AGW["WAF v2<br/>OWASP 3.2"]
-                PIP --> AGW
+    subgraph SPOKE["Azure Spoke VNet - 10.1.0.0/16"]
+        subgraph K8S["AKS - Azure CNI, Calico, multi-zone"]
+            subgraph WRKPOOL["Workload node pool"]
+                APPS["<b>Your applications</b>"]
+                EMQX["<b>EMQX cluster</b><br/>MQTT broker"]
             end
-            subgraph HUBFW["Hub VNet - Shared Firewall - Optional"]
-                FWPIP["Firewall Public IP"]
-                FW["Azure Firewall<br/>DNAT + Egress FQDN Filter"]
-                FWPIP --> FW
+            subgraph SYSPOOL["System node pool"]
+                TFK["<b>Traefik</b><br/>Internal LB to EMQX"]
+                OBS["<b>Observability</b><br/>Prometheus, Grafana<br/>Loki"]
+                ARGO["<b>Argo CD</b><br/>App of Apps"]
+                ESO["<b>External Secrets</b><br/>No secrets in Git"]
+                CERTM["<b>cert-manager</b><br/><b>EMQX Operator</b>"]
             end
         end
 
-        subgraph SPOKE["SPOKE VNET - 10.1.0.0/16"]
-            direction TB
-
-            subgraph K8S["AKS CLUSTER - Azure CNI - Calico - Multi-Zone"]
-                direction LR
-                subgraph SYSPOOL["SYSTEM NODE POOL"]
-                    direction TB
-                    ARGO["ArgoCD"]
-                    TFK["Traefik<br/>Internal LB - L4"]
-                    CERTM["cert-manager"]
-                    ESO["External Secrets"]
-                    EMQXOP["EMQX Operator"]
-                    PROM["Prometheus<br/>Grafana - Loki"]
-                end
-                subgraph WRKPOOL["WORKLOAD NODE POOL"]
-                    direction TB
-                    EMQX["EMQX Cluster<br/>MQTT Broker"]
-                    APPS["Your Applications"]
-                end
-            end
-
-            subgraph DATASVC["DATA SERVICES - Private Endpoints"]
-                direction LR
-                KV["Key Vault<br/>Secrets"]
-                STOR["Storage Account<br/>Loki Logs"]
-                SQL["Azure SQL<br/>Private Link"]
-                PSQL["PostgreSQL<br/>Flexible Server"]
-                REDIS["Azure Redis<br/>Private Link"]
-            end
+        subgraph DATASVC["Private endpoints"]
+            SQL[("<b>Azure SQL</b>")]
+            PSQL[("<b>PostgreSQL</b><br/>Flexible Server")]
+            REDIS[("<b>Azure Redis</b>")]
+            STOR["<b>Storage Account</b><br/>Loki logs"]
+            KV["<b>Key Vault</b><br/>Secrets"]
         end
     end
 
-    subgraph MGMT["MANAGEMENT CLUSTER"]
-        direction TB
-        RANCHER["Rancher<br/>Multi-Cluster RBAC"]
-        GITLAB_R["GitLab Runners<br/>CI/CD Execution"]
-    end
-
-    subgraph IDP["EXTERNAL IDENTITY PROVIDER"]
-        KC["Keycloak / Entra ID<br/>SSO - OIDC - SAML"]
-    end
-
-    subgraph GIT["GIT REPOSITORY"]
-        direction TB
-        G1["hub-infrastructure/"]
-        G2["infrastructure/"]
-        G3["system/"]
-        G4["application/"]
-    end
-
-    USER -->|":443"| PIP
-    IOT -->|":8883"| FWPIP
+    USER --> AGW
+    AGW -->|"L7"| APPS
+    IOT --> FW
+    FW -->|"L4"| TFK
     ADMIN --> RANCHER
-    AGW -->|"L7"| K8S
-    FW -->|"DNAT :8883"| TFK
-    HUBFW <-.->|"VNet Peering"| SPOKE
-    RANCHER -.->|"Manages"| K8S
-    KC -.->|"OIDC"| PROM
-    KC -.->|"OIDC"| RANCHER
-    ARGO -.->|"GitOps Pull system/ & application/"| GIT
-    ESO -.->|"Secrets"| KV
-    PROM -.->|"Logs"| STOR
-    APPS -.->|"Private Link"| SQL
-    APPS -.->|"Private Link"| REDIS
-    APPS -.->|"VNet"| PSQL
+    RANCHER -->|"manages"| K8S
+    KC -->|"SSO"| RANCHER
+    KC -->|"SSO"| OBS
+    GIT -->|"CI/CD"| RUNNERS
+    GIT -->|"GitOps"| ARGO
+    APPS -->|"Private Link"| SQL
+    APPS -->|"VNet"| PSQL
+    APPS -->|"Private Link"| REDIS
+    OBS -->|"logs"| STOR
+    ESO -->|"reads"| KV
+
+    classDef web stroke:#f59e0b,stroke-width:2px
+    classDef mqtt stroke:#ec4899,stroke-width:2px
+    classDef admin stroke:#8b5cf6,stroke-width:2px
+    classDef gitops stroke:#0ea5e9,stroke-width:2px
+    classDef data stroke:#22c55e,stroke-width:2px
+    classDef platform stroke:#14b8a6,stroke-width:2px
+    class USER,AGW,APPS web
+    class IOT,FW,TFK,EMQX mqtt
+    class ADMIN,RANCHER,KC admin
+    class GIT,RUNNERS,ARGO gitops
+    class SQL,PSQL,REDIS data
+    class OBS,ESO,CERTM,STOR,KV platform
+    linkStyle 0,1 stroke:#f59e0b,stroke-width:3px
+    linkStyle 2,3 stroke:#ec4899,stroke-width:3px
+    linkStyle 4,5,6,7 stroke:#8b5cf6,stroke-width:3px
+    linkStyle 8,9 stroke:#0ea5e9,stroke-width:3px
+    linkStyle 10,11,12 stroke:#22c55e,stroke-width:3px
+    linkStyle 13,14 stroke:#14b8a6,stroke-width:3px
 ```
+
+How to read the diagram, left to right:
+
+- **Orange, web traffic:** users reach the applications over HTTPS through Application Gateway, where WAF v2 filters each request.
+- **Pink, IoT traffic:** devices connect over MQTTS. Azure Firewall forwards them to Traefik, which routes to the EMQX broker.
+- **Purple, administration and SSO:** admins manage the cluster through Rancher. Keycloak or Entra ID signs users in to Rancher and Grafana.
+- **Blue, delivery:** GitLab Runners apply the Terraform code, and Argo CD pulls `system/` and `application/` from Git into the cluster.
+- **Green, application data:** applications reach Azure SQL, PostgreSQL and Redis over private networking only.
+- **Teal, platform data:** External Secrets reads from Key Vault, and Loki stores logs in the Storage Account.
 
 
 ### Traffic Flows
 
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '14px', 'fontFamily': 'arial', 'primaryColor': '#1e293b', 'primaryTextColor': '#ffffff', 'primaryBorderColor': '#475569', 'lineColor': '#94a3b8', 'secondaryColor': '#1e3a5f', 'secondaryTextColor': '#ffffff', 'secondaryBorderColor': '#475569', 'tertiaryColor': '#16213e', 'tertiaryTextColor': '#ffffff', 'tertiaryBorderColor': '#475569', 'nodeBorder': '#475569', 'nodeTextColor': '#ffffff', 'mainBkg': '#1e293b', 'clusterBkg': '#0f172a', 'clusterBorder': '#475569', 'titleColor': '#ffffff', 'edgeLabelBackground': '#1e293b', 'textColor': '#ffffff', 'background': '#0f172a'}}}%%
-graph LR
-    subgraph HTTPS["HTTPS - Web / API / SSO"]
-        direction LR
-        A1["User"] -->|":443"| A2["AGW Public IP"] --> A3["WAF v2"] -->|"L7"| A4["App / Grafana"]
+%%{init: {"flowchart": {"minNodeWidth": 170, "nodeSpacing": 24, "rankSpacing": 40, "padding": 12}}}%%
+flowchart LR
+    subgraph HTTPS["1. HTTPS - users open web apps, APIs and SSO"]
+        A1["<b>User</b><br/>Browser / API client"]
+        A2["<b>Application Gateway</b><br/>Public IP - TLS"]
+        A3["<b>WAF v2</b><br/>OWASP 3.2"]
+        A4["<b>App / Grafana</b><br/>AKS pods"]
+        A1 -->|":443"| A2 --> A3 -->|"L7"| A4
     end
 
-    subgraph MQTTS["MQTTS - IoT Devices"]
-        direction LR
-        B1["Device"] -->|":8883"| B2["FW Public IP"] --> B3["DNAT"] -->|"L4"| B4["Traefik"] --> B5["EMQX Broker"]
+    subgraph MQTTS["2. MQTTS - IoT devices send messages"]
+        B1["<b>IoT device</b><br/>MQTT client"]
+        B2["<b>Azure Firewall</b><br/>Public IP - DNAT"]
+        B3["<b>Traefik</b><br/>Internal LB"]
+        B4["<b>EMQX</b><br/>MQTT broker"]
+        B1 -->|":8883"| B2 -->|"L4"| B3 --> B4
     end
 
-    subgraph DATA["DATA - Application to Database"]
-        direction LR
-        D1["App Pod"] -->|"Private Link"| D2["MSSQL :1433"]
-        D1 -->|"VNet"| D3["PostgreSQL :5432"]
-        D1 -->|"Private Link"| D4["Redis :6380"]
+    subgraph DATA["3. Data - apps reach databases privately"]
+        D1["<b>App pod</b><br/>AKS workload"]
+        D2[("<b>Azure SQL</b> :1433")]
+        D3[("<b>PostgreSQL</b> :5432")]
+        D4[("<b>Redis</b> :6380")]
+        D1 -->|"Private Link"| D2
+        D1 -->|"VNet"| D3
+        D1 -->|"Private Link"| D4
     end
 
-    subgraph EGRESS["EGRESS - Outbound via Hub-Spoke"]
-        direction LR
-        C1["AKS Pod"] --> C2["UDR"] --> C3["FW FQDN Filter"] --> C4["Internet"]
+    subgraph EGRESS["4. Egress - only allowed domains leave the cluster"]
+        C1["<b>AKS pod</b><br/>Outbound call"]
+        C2["<b>UDR</b><br/>Route to hub"]
+        C3["<b>Azure Firewall</b><br/>FQDN filter"]
+        C4["<b>Internet</b><br/>Allowed domains"]
+        C1 --> C2 --> C3 --> C4
     end
+
+    classDef https stroke:#f59e0b,stroke-width:2px
+    classDef mqtts stroke:#ec4899,stroke-width:2px
+    classDef data stroke:#22c55e,stroke-width:2px
+    classDef egress stroke:#0ea5e9,stroke-width:2px
+    class A1,A2,A3,A4 https
+    class B1,B2,B3,B4 mqtts
+    class D1,D2,D3,D4 data
+    class C1,C2,C3,C4 egress
+    linkStyle 0,1,2 stroke:#f59e0b,stroke-width:3px
+    linkStyle 3,4,5 stroke:#ec4899,stroke-width:3px
+    linkStyle 6,7,8 stroke:#22c55e,stroke-width:3px
+    linkStyle 9,10,11 stroke:#0ea5e9,stroke-width:3px
 ```
 
 
