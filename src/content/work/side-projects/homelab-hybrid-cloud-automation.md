@@ -172,7 +172,7 @@ The platform runs 22+ services across media automation, monitoring, and home aut
 |---|---|
 | Media & streaming | Jellyfin, Plex, Threadfin |
 | Arr stack | Radarr, Sonarr, Lidarr, Prowlarr, Bazarr |
-| Downloads & automation | qBittorrent, Autobrr, Cross-seed, Unpackerr, Recyclarr |
+| Downloads & automation | Overseerr, qBittorrent, Autobrr, Cross-seed, Unpackerr, Recyclarr |
 | Operations & visibility | Tautulli, Tdarr, Wizarr, Dozzle, Flaresolverr, Homepage |
 
 Home Assistant with HACS runs as the only externally accessible service, exposed through a **Cloudflare Zero Trust** tunnel — no inbound ports, no public IP. This is the sole workload with external access by design.
