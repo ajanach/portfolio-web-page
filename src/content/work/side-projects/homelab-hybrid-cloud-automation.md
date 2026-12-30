@@ -45,133 +45,87 @@ Traffic flow is intentionally layered:
 - External access for selected workloads is handled through **Cloudflare Zero Trust**, avoiding direct port forwarding to the home network
 
 ```mermaid
-graph TB
-    subgraph EXTERNAL["EXTERNAL ACCESS"]
-        CF["Cloudflare<br/>Zero Trust - WAF - DDoS Protection"]
+%%{init: {"flowchart": {"minNodeWidth": 100, "nodeSpacing": 24, "rankSpacing": 26, "padding": 10}}}%%
+flowchart LR
+    USER["<b>Remote user</b><br/>HTTPS"]
+    FAMILY["<b>Home user</b><br/>LAN"]
+    ADMIN["<b>Admin</b><br/>SSH key"]
+
+    CF["<b>Cloudflare</b><br/>Zero Trust - WAF<br/>DDoS protection"]
+
+    subgraph OCI["OCI Always Free - Terraform"]
+        JMP["<b>oci-jmp - Jump host</b><br/>A1.Flex, 1 OCPU, 4 GB<br/>SSH bastion :44422<br/>WireGuard :51820<br/>Fail2Ban + firewalld"]
+        SRV["<b>oci-srv - App server</b><br/>A1.Flex, 3 OCPU, 20 GB<br/>Application workloads<br/>SSH bastion :44422<br/>Fail2Ban + firewalld"]
     end
 
-    subgraph OCI["OCI - Always Free Tier"]
-        direction LR
-        subgraph JMP_HOST["oci-jmp"]
-            direction TB
-            JMP_SPEC["Jump Host<br/>A1.Flex - 1 OCPU - 4GB"]
-            JMP_WG["WireGuard VPN Server<br/>10.8.0.1 - :51820/UDP"]
-            JMP_SSH["SSH Bastion<br/>:44422/TCP"]
-            JMP_F2B["Fail2Ban - firewalld"]
-        end
-        subgraph SRV_HOST["oci-srv"]
-            direction TB
-            SRV_SPEC["Application Server<br/>A1.Flex - 3 OCPU - 20GB"]
-            SRV_SSH["SSH Bastion<br/>:44422/TCP"]
-            SRV_APP["Application Workloads"]
-            SRV_F2B["Fail2Ban - firewalld"]
-        end
-    end
+    subgraph HOME["On-Premise Network - 192.168.1.0/24"]
+        CLOUDFLARED["<b>cloudflared</b><br/>Outbound tunnel,<br/>no open ports"]
+        MIKROTIK["<b>MikroTik router</b><br/>Gateway 192.168.1.1<br/>WireGuard 10.8.0.2<br/>DNS *.example.com"]
+        TRAEFIK["<b>Traefik</b><br/>Reverse proxy<br/>TLS :80 / :443"]
+        HOST["<b>Homelab server</b><br/>192.168.1.100<br/>Windows 11 - SSH :22<br/>WSL2 Rocky - SSH :44422<br/>NVIDIA GPU to WSL2<br/>Deployed by Ansible"]
 
-    VPN{{"WireGuard Encrypted VPN Tunnel - 10.8.0.0/24"}}
+        subgraph SERVICES["Services - Rootless Podman"]
+            HA["<b>Home Assistant</b> :8123<br/>Only internet-facing service"]
 
-    subgraph HOME["ON-PREMISE NETWORK - 192.168.1.0/24"]
-        direction TB
-
-        subgraph MIKROTIK["MikroTik Router - Gateway 192.168.1.1"]
-            direction LR
-            RT_WG["WireGuard Peer<br/>10.8.0.2"]
-            RT_DNS["Local DNS Server<br/>*.example.com > 192.168.1.100"]
-        end
-
-        subgraph HOMELAB["HOMELAB SERVER - 192.168.1.100<br/>Windows 11 Pro + WSL2 Rocky Linux 9"]
-            direction TB
-            WINHOST["Windows 11<br/>OpenSSH :22 - Task Scheduler<br/>NVIDIA GPU Passthrough to WSL2"]
-
-            subgraph WSLENV["WSL2 Rocky Linux 9<br/>OpenSSH :44422"]
+            subgraph MEDIA["Media automation"]
                 direction TB
-
-                subgraph PODMAN["PODMAN ROOTLESS CONTAINERS - network: homelab"]
-                    direction TB
-
-                    TRAEFIK["TRAEFIK - Reverse Proxy - Auto TLS - :80 / :443"]
-
-                    subgraph STREAMING["STREAMING SERVICES"]
-                        direction LR
-                        JELLYFIN["Jellyfin<br/>:8096 - NVENC HW Transcode"]
-                        PLEX["Plex<br/>:32400"]
-                        THREADFIN["Threadfin<br/>:34400 - IPTV Proxy"]
-                    end
-
-                    subgraph ARR_STACK["ARR STACK - Automated Media Management"]
-                        direction LR
-                        PROWLARR["Prowlarr<br/>Indexer Manager"]
-                        RADARR["Radarr<br/>Movies"]
-                        SONARR["Sonarr<br/>TV Shows"]
-                        LIDARR["Lidarr<br/>Music"]
-                        BAZARR["Bazarr<br/>Subtitles"]
-                    end
-
-                    subgraph DOWNLOADS["DOWNLOAD CLIENTS"]
-                        direction LR
-                        QBIT["qBittorrent<br/>Torrent Client"]
-                        AUTOBRR["Autobrr<br/>IRC/RSS Filters"]
-                        XSEED["Cross-seed<br/>Cross Seeding"]
-                    end
-
-                    subgraph MGMT["MANAGEMENT AND MONITORING"]
-                        direction LR
-                        OVERSEERR["Overseerr<br/>Media Requests"]
-                        TAUTULLI["Tautulli<br/>Playback Analytics"]
-                        TDARR["Tdarr<br/>Library Transcode"]
-                        WIZARR["Wizarr<br/>User Invitations"]
-                        DOZZLE["Dozzle<br/>Container Logs"]
-                        FLARESOLVERR["Flaresolverr<br/>Captcha Solver"]
-                    end
-
-                    HA["Home Assistant - :8123 - HACS Integration"]
-                    HOMEPAGE["Homepage - Service Dashboard"]
-                    CLOUDFLARED["cloudflared - Cloudflare Tunnel Agent"]
-                end
+                OVERSEERR["<b>Overseerr</b><br/>User requests"]
+                PROWLARR["<b>Prowlarr</b><br/>Indexers"]
+                RS["<b>Radarr + Sonarr</b><br/>Movies + TV"]
+                LIDARR["<b>Lidarr</b><br/>Music"]
+                QBIT["<b>qBittorrent</b><br/>Downloads"]
+                EXTRA["<b>Autobrr, Cross-seed</b><br/><b>Bazarr</b> - subtitles"]
+                OVERSEERR -->|"request"| RS
+                PROWLARR -->|"search"| RS
+                PROWLARR -->|"search"| LIDARR
+                RS -->|"grab"| QBIT
+                LIDARR ~~~ EXTRA
             end
+
+            subgraph STREAMING["Streaming"]
+                direction TB
+                THREADFIN["<b>Threadfin</b> :34400<br/>IPTV proxy"]
+                JELLYFIN["<b>Jellyfin</b> :8096<br/>GPU transcoding"]
+                PLEX["<b>Plex</b> :32400<br/>Media server"]
+                THREADFIN -->|"IPTV / EPG"| JELLYFIN
+            end
+
+            OPS["<b>Management and monitoring</b><br/>Homepage - dashboard, Dozzle - logs<br/>Tautulli - stats, Tdarr - transcode<br/>Wizarr - invites, Flaresolverr"]
         end
     end
 
-    JMP_HOST --- SRV_HOST
-    JMP_WG --- VPN
-    VPN --- RT_WG
-    MIKROTIK ==>|"LAN"| HOMELAB
-    TRAEFIK --> STREAMING
-    TRAEFIK --> ARR_STACK
-    TRAEFIK --> DOWNLOADS
-    TRAEFIK --> MGMT
-    TRAEFIK --> HA
-    TRAEFIK --> HOMEPAGE
-    CF <-.->|"Zero Trust Tunnel"| CLOUDFLARED
+    USER --> CF
+    CF -->|"tunnel"| CLOUDFLARED
     CLOUDFLARED --> HA
-    PROWLARR -.->|"indexers"| RADARR
-    PROWLARR -.->|"indexers"| SONARR
-    PROWLARR -.->|"indexers"| LIDARR
-    RADARR -.->|"grabs"| QBIT
-    SONARR -.->|"grabs"| QBIT
-    OVERSEERR -.->|"requests"| RADARR
-    OVERSEERR -.->|"requests"| SONARR
-    THREADFIN -.->|"IPTV/EPG"| JELLYFIN
+    FAMILY ---> MIKROTIK
+    MIKROTIK --> TRAEFIK
+    TRAEFIK --> SERVICES
+    ADMIN --> JMP
+    JMP -->|"VPN<br/>10.8.0.0/24"| MIKROTIK
+    MIKROTIK --> HOST
 
-    classDef vpnStyle fill:#533483,color:#e0e0e0,stroke:#3d2566,stroke-width:2px
-    classDef proxy fill:#2d1b4e,color:#e0e0e0,stroke:#4a2d7a,stroke-width:2px
-    class JMP_WG,RT_WG,VPN vpnStyle
-    class TRAEFIK proxy
-
-    style EXTERNAL fill:#2c3e50,stroke:#475569,stroke-width:1px
-    style OCI fill:#1a1a2e,stroke:#2a3f5f,stroke-width:2px
-    style JMP_HOST fill:#16213e,stroke:#2a3f5f,stroke-width:1px
-    style SRV_HOST fill:#16213e,stroke:#2a3f5f,stroke-width:1px
-    style HOME fill:#0f3460,stroke:#2a3f5f,stroke-width:2px
-    style MIKROTIK fill:#1e3a5f,stroke:#2a3f5f,stroke-width:1px
-    style HOMELAB fill:#16213e,stroke:#1e3a5f,stroke-width:1px
-    style WSLENV fill:#162032,stroke:#2a4a6f,stroke-width:1px
-    style PODMAN fill:#1b2838,stroke:#2a3f55,stroke-width:1px
-    style STREAMING fill:#1e2d3d,stroke:#3a5a7a,stroke-width:1px
-    style ARR_STACK fill:#1e2d3d,stroke:#3a5a7a,stroke-width:1px
-    style DOWNLOADS fill:#1e2d3d,stroke:#3a5a7a,stroke-width:1px
-    style MGMT fill:#1e2d3d,stroke:#3a5a7a,stroke-width:1px
+    classDef public stroke:#f59e0b,stroke-width:2px
+    classDef local stroke:#0ea5e9,stroke-width:2px
+    classDef admin stroke:#8b5cf6,stroke-width:2px
+    classDef media stroke:#22c55e,stroke-width:2px
+    class USER,CF,CLOUDFLARED,HA public
+    class FAMILY,MIKROTIK,TRAEFIK local
+    class ADMIN,JMP,HOST admin
+    class OVERSEERR,PROWLARR,RS,LIDARR,QBIT media
+    linkStyle 0,1,2,3 stroke:#22c55e,stroke-width:3px
+    linkStyle 5 stroke:#ec4899,stroke-width:3px
+    linkStyle 6,7,8 stroke:#f59e0b,stroke-width:3px
+    linkStyle 9,10,11 stroke:#0ea5e9,stroke-width:3px
+    linkStyle 12,13,14 stroke:#8b5cf6,stroke-width:3px
 ```
+
+How to read the diagram, left to right:
+
+- **Orange, public access:** a remote user reaches Home Assistant through Cloudflare. The tunnel is opened from inside, so the router needs no inbound ports.
+- **Blue, local access:** at home, MikroTik DNS resolves service names to the homelab server, where Traefik terminates TLS and routes to each service.
+- **Purple, administration:** SSH goes to the OCI jump host first, then over WireGuard to the homelab server.
+- **Green, media automation:** Overseerr takes a request, Radarr or Sonarr finds a release through the Prowlarr indexers, and qBittorrent downloads it.
+- **Pink, live TV:** Threadfin feeds IPTV channels and the program guide to Jellyfin.
 
 ## Implementation
 
