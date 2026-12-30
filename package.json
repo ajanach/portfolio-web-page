@@ -17,17 +17,17 @@
   },
   "devDependencies": {
     "@react-pdf/renderer": "^4.9.2",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "react": "^19.3.1",
     "sharp": "^0.35.6",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.7",
     "@astrojs/solid-js": "^8.0.1",
-    "@solidjs/web": "^2.0.5",
+    "@solidjs/web": "^2.0.6",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@tsparticles/basic": "^4.6.0",
@@ -39,7 +39,7 @@
     "@tsparticles/interaction-particles-links": "^4.6.0",
     "@tsparticles/plugin-interactivity": "^4.6.0",
     "@tsparticles/plugin-responsive": "^4.6.0",
-    "astro": "^7.5.0",
+    "astro": "^7.5.3",
     "clsx": "^2.1.1",
     "fuse.js": "^7.5.0",
     "mermaid": "^12.4.1",
