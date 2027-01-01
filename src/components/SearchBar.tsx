@@ -7,7 +7,7 @@ type Props = {
 
 export default function SearchBar(props: Props) {
     return (<div class="relative">
-        <svg class="absolute size-6 left-2 top-[0.45rem] stroke-neutral-400 dark:stroke-neutral-500 pointer-events-none">
+        <svg class="absolute size-6 left-2 top-[0.45rem] stroke-neutral-400 dark:stroke-neutral-500 pointer-events-none z-10">
             <use href={`/ui.svg#search`} />
         </svg>
         <input aria-label={props.placeholderText} name="search" type="text" value={props.query()} onInput={props.onSearchInput} autocomplete="off" spellcheck="false" placeholder={props.placeholderText} class="mac-input h-10 w-full rounded-lg px-10 outline-none placeholder-neutral-400 dark:placeholder-neutral-500 text-black dark:text-white" />

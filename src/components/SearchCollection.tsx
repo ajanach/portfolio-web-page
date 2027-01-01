@@ -14,13 +14,15 @@ type Props = {
 export default function SearchCollection(props: Props) {
   const [query, setQuery] = createSignal("");
   const [filter, setFilter] = createSignal(new Set<string>())
-  const [descending, setDescending] = createSignal(false);
+  const [oldestFirst, setOldestFirst] = createSignal(false);
 
   const fuse = createMemo(() => new Fuse(props.data, {
     keys: ["id", "data.title", "data.summary", "data.tags"],
     includeMatches: true,
     minMatchCharLength: 2,
-    threshold: 0.4,
+    // Match anywhere in the text; by default Fuse only looks near the start of a field.
+    ignoreLocation: true,
+    threshold: 0.2,
   }))
 
   const collection = createMemo<SearchEntry[]>(() => {
@@ -34,11 +36,11 @@ export default function SearchCollection(props: Props) {
         )
       )
     );
-    return descending() ? filtered.toReversed() : filtered
+    return oldestFirst() ? filtered.toReversed() : filtered
   })
 
-  function toggleDescending() {
-    setDescending(!descending())
+  function toggleSortOrder() {
+    setOldestFirst(!oldestFirst())
   }
 
   function toggleTag(tag: string) {
@@ -138,15 +140,15 @@ export default function SearchCollection(props: Props) {
             <div class="text-sm uppercase" aria-live="polite" aria-atomic="true">
               SHOWING {collection().length} OF {props.data.length} {props.entry_name}
             </div>
-            <button onClick={toggleDescending} aria-pressed={descending() ? "true" : "false"} class='flex cursor-pointer flex-row gap-1 stroke-neutral-400 dark:stroke-neutral-500 hover:stroke-neutral-600 hover:dark:stroke-neutral-300 text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 hover:dark:text-neutral-300'>
+            <button onClick={toggleSortOrder} class='flex cursor-pointer flex-row gap-1 stroke-neutral-400 dark:stroke-neutral-500 hover:stroke-neutral-600 hover:dark:stroke-neutral-300 text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 hover:dark:text-neutral-300'>
               <div class="text-sm uppercase">
-                {descending() ? "DESCENDING" : "ASCENDING"}
+                {oldestFirst() ? "OLDEST FIRST" : "NEWEST FIRST"}
               </div>
               <svg
                 class="size-5 left-2 top-[0.45rem]"
               >
-                <use href={`/ui.svg#sort-descending`} class={descending() ? "block" : "hidden"}></use>
-                <use href={`/ui.svg#sort-ascending`} class={descending() ? "hidden" : "block"}></use>
+                <use href={`/ui.svg#sort-descending`} class={oldestFirst() ? "hidden" : "block"}></use>
+                <use href={`/ui.svg#sort-ascending`} class={oldestFirst() ? "block" : "hidden"}></use>
               </svg>
             </button>
           </div>
@@ -157,6 +159,9 @@ export default function SearchCollection(props: Props) {
               </li>
             ))}
           </ul>
+          {collection().length === 0 && (
+            <p class="py-6 text-sm">No results found. Try another keyword or clear the tag filters.</p>
+          )}
         </div>
       </div>
     </div>

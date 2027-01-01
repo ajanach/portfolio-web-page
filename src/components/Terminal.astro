@@ -1603,6 +1603,29 @@ _____/\\\\\\\\\\\\\\\\\\_________/\\\\\\\\\\\\\\\\\\\\\\\\_
                     toggleMaximize();
                 };
                 const keydownHandler = (e) => {
+                    if (
+                        (e.metaKey || e.ctrlKey) &&
+                        !e.altKey &&
+                        !e.shiftKey &&
+                        e.key.toLowerCase() === "k"
+                    ) {
+                        e.preventDefault();
+                        // A fullscreen diagram covers the terminal, so ignore the shortcut there.
+                        if (
+                            e.repeat ||
+                            document.documentElement.classList.contains(
+                                "mermaid-overlay-open",
+                            )
+                        )
+                            return;
+                        if (document.body.classList.contains("drawer-open"))
+                            closeNavigationDrawer();
+                        document.dispatchEvent(
+                            new CustomEvent("terminal:toggle"),
+                        );
+                        return;
+                    }
+
                     if (overlay.classList.contains("hidden")) return;
 
                     if (e.key === "Escape") {
