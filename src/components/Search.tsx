@@ -15,7 +15,9 @@ export default function Search(props: Props) {
     keys: ["id", "data.title", "data.summary", "data.tags"],
     includeMatches: true,
     minMatchCharLength: 2,
-    threshold: 0.4,
+    // Match anywhere in the text; by default Fuse only looks near the start of a field.
+    ignoreLocation: true,
+    threshold: 0.2,
   }))
 
   const results = createMemo<SearchEntry[]>(() =>
@@ -44,6 +46,12 @@ export default function Search(props: Props) {
             ))}
           </ul>
         </div>
+      )}
+
+      {(query().length >= 2 && results().length === 0) && (
+        <p class="mt-12 text-sm" role="status">
+          No results found for {`'${query()}'`}
+        </p>
       )}
     </div>
   )

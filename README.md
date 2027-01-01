@@ -8,7 +8,7 @@ A professional DevOps & Cloud Engineer portfolio built with **Astro 7** and **Ta
 
 ## Features
 
-- **Interactive Terminal**: A fully functional, Zsh-like terminal emulator accessible via `Cmd+K` or the UI button. Supports commands like `help`, `neofetch`, `status`, and file navigation.
+- **Interactive Terminal**: A fully functional, Zsh-like terminal emulator accessible via `Cmd+K` / `Ctrl+K` or the UI button. Supports commands like `help`, `neofetch`, `status`, and file navigation.
 - **Content Collections**: Type-safe management for `work` projects and `blog` posts using Astro's content layer.
 - **Responsive Design**: Mobile-first layout with smooth transitions and glassmorphism effects.
 - **Dark Mode**: Native dark theme optimized for readability and "hacker" aesthetics.
