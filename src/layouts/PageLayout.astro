@@ -10,14 +10,14 @@ import MermaidDiagrams from "@components/MermaidDiagrams.astro";
 import { SITE } from "@consts";
 import { fetchUptime } from "@lib/uptime";
 
-const { title, description, mermaid = false } = Astro.props;
+const { title, description, mermaid = false, structuredData } = Astro.props;
 const uptimeData = await fetchUptime();
 ---
 
 <!doctype html>
 <html lang="en" class="dark">
   <head>
-    <BaseHead title={`${title} | ${SITE.TITLE}`} description={description} />
+    <BaseHead title={`${title} | ${SITE.TITLE}`} description={description} structuredData={structuredData} />
     {mermaid && <MermaidDiagrams />}
   </head>
   <body>

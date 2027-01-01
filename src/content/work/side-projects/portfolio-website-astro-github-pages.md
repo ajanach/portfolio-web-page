@@ -31,7 +31,7 @@ The entire deployment workflow is automated using **GitHub Actions**, ensuring t
 - **Tailwind CSS 4**: CSS-first configuration (`@theme`, `@plugin`, `@custom-variant`) with `@tailwindcss/typography` for article prose.
 - **TypeScript**: Strict type checking (`astro check`) across components, content schemas, and scripts.
 - **Astro Content Layer**: Type-safe Markdown collections (`work`, `blog`, `legal`) with Zod schema validation.
-- **Interactive Visuals**: Self-hosted **tsParticles 4** background bundled into a single chunk and **Mermaid 12** architecture diagrams with pan, zoom, and fullscreen controls.
+- **Interactive Visuals**: Self-hosted **tsParticles 4** background bundled into a single chunk and **Mermaid 13** architecture diagrams with pan, zoom, and fullscreen controls.
 
 ### Build-Time Automation & Security
 - **Build-Time CV PDF**: Generated automatically during `npm run build` from `src/lib/cv-data.ts` using `@react-pdf/renderer` and `sharp` (single source of truth shared with the About page and Terminal).
@@ -40,7 +40,7 @@ The entire deployment workflow is automated using **GitHub Actions**, ensuring t
 
 ### Deployment Pipeline
 - **Hosting**: GitHub Pages (Static Hosting)
-- **CI/CD**: GitHub Actions with pinned **Node.js 24** (`.nvmrc`) and **Dependabot** for weekly npm and GitHub Actions updates
+- **CI/CD**: GitHub Actions with pinned **Node.js 26** (`.nvmrc`) and **Dependabot** for weekly npm and GitHub Actions updates
 - **Custom Domain**: Configured via GitHub Pages with custom domain (`janach.cloud`)
 - **Automation**: PR build checks (without deploying), push-to-`main` deploys, and a daily scheduled rebuild to keep the build-time UptimeRobot status in the footer current.
 
@@ -50,7 +50,7 @@ The workflow in `.github/workflows/deploy.yml` validates pull requests against `
 
 **Key Steps:**
 1. **Checkout**: Pulls the latest code using `actions/checkout@v7`.
-2. **Setup Node**: Configures Node.js from `.nvmrc` (Node 24) with npm caching via `actions/setup-node@v7`.
+2. **Setup Node**: Configures Node.js from `.nvmrc` (Node 26) with npm caching via `actions/setup-node@v7`.
 3. **Install**: Runs `npm ci` for a clean, reproducible install from `package-lock.json`.
 4. **Build**: Runs `npm run build` (CV PDF generation → `astro check` → `astro build` → CSP inline-script hashing).
 5. **Verify CV PDF**: Asserts `./dist/Antonio_Janach_CV.pdf` exists and stays under the 500 KB limit.
@@ -157,10 +157,10 @@ jobs:
 ## Tech Stack
 
 **Frontend**: Astro 7, SolidJS 2, TypeScript, Tailwind CSS 4  
-**Visuals & PDF**: Mermaid 12, tsParticles 4, `@react-pdf/renderer`, Sharp  
+**Visuals & PDF**: Mermaid 13, tsParticles 4, `@react-pdf/renderer`, Sharp  
 **Content**: Markdown, Astro Content Layer, Fuse.js  
 **Deployment & Automation**: GitHub Actions, GitHub Pages, Dependabot  
-**Tooling**: Node.js 24 (`.nvmrc`), npm, Git
+**Tooling**: Node.js 26 (`.nvmrc`), npm, Git
 
 ## Skills Demonstrated
 

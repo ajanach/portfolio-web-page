@@ -4,6 +4,7 @@ import PageLayout from "@layouts/PageLayout.astro";
 
 import StackCard from "@components/StackCard.astro";
 import { isPublished } from "@lib/content";
+import { homeStructuredData } from "@lib/structured-data";
 const { SITE } = await import("@consts");
 
 const stack = {
@@ -117,7 +118,11 @@ const selectedWork = (await getCollection("work"))
   .sort((a, b) => a.data.featured!.order - b.data.featured!.order);
 ---
 
-<PageLayout title="Home" description={SITE.DESCRIPTION}>
+<PageLayout
+  title="Home"
+  description={SITE.DESCRIPTION}
+  structuredData={homeStructuredData(Astro.site!)}
+>
   <!-- tsParticles Background (bundled from npm, self-hosted) -->
   <script>
     import "../scripts/particles";

@@ -4,10 +4,11 @@ import Container from "@components/Container.astro";
 import Timeline from "@components/Timeline.astro";
 import { ABOUT } from "@consts";
 import { experience, education, certifications, projects } from "../lib/cv-data";
+import { profileStructuredData } from "@lib/structured-data";
 import CVDownloadButton from "../components/CVDownloadButton.astro";
 ---
 
-<PageLayout title="About Me" description={ABOUT.DESCRIPTION}>
+<PageLayout title="About Me" description={ABOUT.DESCRIPTION} structuredData={profileStructuredData(Astro.site!)}>
     <Container size="md">
         <div class="space-y-24 mt-32 pb-24">
             <!-- Intro Section -->
