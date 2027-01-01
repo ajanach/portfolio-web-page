@@ -1,8 +1,8 @@
 # Janach Cloud Portfolio
 
 ![License](https://img.shields.io/github/license/ajanach/portfolio-web-page?color=yellow)
-![Astro](https://img.shields.io/badge/Astro-v7.5.0-orange.svg)
-![Tailwind](https://img.shields.io/badge/Tailwind-v4.3.5-38bdf8.svg)
+![Astro](https://img.shields.io/badge/Astro-v7-orange.svg)
+![Tailwind](https://img.shields.io/badge/Tailwind-v4-38bdf8.svg)
 
 A professional DevOps & Cloud Engineer portfolio built with **Astro 7** and **Tailwind CSS**. Features a unique interactive terminal interface, content collections for work and blog posts, and a high-performance minimalist design.
 
@@ -12,12 +12,12 @@ A professional DevOps & Cloud Engineer portfolio built with **Astro 7** and **Ta
 - **Content Collections**: Type-safe management for `work` projects and `blog` posts using Astro's content layer.
 - **Responsive Design**: Mobile-first layout with smooth transitions and glassmorphism effects.
 - **Dark Mode**: Native dark theme optimized for readability and "hacker" aesthetics.
-- **SEO Optimized**: Built-in sitemap, metadata, and Open Graph support.
+- **SEO Optimized**: Built-in sitemap, metadata, Open Graph, and JSON-LD structured data.
 
 ## Tech Stack
 
 - **Framework**: [Astro 7](https://astro.build/)
-- **Styling**: [Tailwind CSS 4.3](https://tailwindcss.com/)
+- **Styling**: [Tailwind CSS 4](https://tailwindcss.com/)
 - **Integrations**: Sitemap, SolidJS
 - **Deployment**: GitHub Actions -> GitHub Pages
 

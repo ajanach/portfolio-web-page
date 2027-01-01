@@ -3,7 +3,8 @@ import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g
+// JSON-LD blocks are data, not executable scripts, so CSP does not apply to them.
+const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)(?![^>]*\btype="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g
 const CSP_META = /(<meta http-equiv="content-security-policy" content=")([^"]*)(">)/i
 const CHARSET_META = /<meta charset="[^"]*">/i
 const SCRIPT_SRC = /(^|;\s*)script-src ([^;]*)/

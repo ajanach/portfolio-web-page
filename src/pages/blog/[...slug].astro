@@ -6,6 +6,7 @@ import BottomLayout from "@layouts/BottomLayout.astro";
 import ArticleTopLayout from "@layouts/ArticleTopLayout.astro";
 import ArticleBottomLayout from "@layouts/ArticleBottomLayout.astro";
 import { isPublished } from "@lib/content";
+import { articleStructuredData } from "@lib/structured-data";
 
 // Create the static blog pages
 export async function getStaticPaths() {
@@ -23,7 +24,12 @@ const { title, summary } = post.data;
 const hasMermaid = post.body?.includes("```mermaid") ?? false;
 ---
 
-<PageLayout title={title} description={summary} mermaid={hasMermaid}>
+<PageLayout
+  title={title}
+  description={summary}
+  mermaid={hasMermaid}
+  structuredData={articleStructuredData(post, Astro.site!)}
+>
   <TopLayout>
     <div class="animate-on-load">
       <ArticleTopLayout entry={post} />
